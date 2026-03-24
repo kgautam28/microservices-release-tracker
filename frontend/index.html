@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Release Tracker</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0d1117; color: #c9d1d9; }
+        .header { background: #161b22; border-bottom: 1px solid #30363d; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; }
+        .header h1 { font-size: 1.2rem; color: #f0f6fc; }
+        .container { max-width: 1400px; margin: 0 auto; padding: 1.5rem; }
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+        .kpi { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 1.25rem; text-align: center; }
+        .kpi-value { font-size: 2rem; font-weight: 700; color: #f0f6fc; }
+        .kpi-label { font-size: 0.75rem; color: #8b949e; text-transform: uppercase; letter-spacing: 1px; margin-top: 0.25rem; }
+        .section { background: #161b22; border: 1px solid #30363d; border-radius: 8px; margin-bottom: 1.5rem; }
+        .section-header { padding: 1rem 1.25rem; border-bottom: 1px solid #30363d; font-weight: 600; color: #f0f6fc; }
+        table { width: 100%; border-collapse: collapse; }
+        th { padding: 0.6rem 1rem; text-align: left; font-size: 0.75rem; color: #8b949e; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #30363d; }
+        td { padding: 0.6rem 1rem; border-bottom: 1px solid #21262d; font-size: 0.9rem; }
+        .badge { display: inline-block; padding: 0.2rem 0.6rem; border-radius: 12px; font-size: 0.75rem; font-weight: 600; }
+        .badge-healthy { background: #0d1f0d; color: #3fb950; border: 1px solid #238636; }
+        .badge-degraded { background: #2d1b00; color: #d29922; border: 1px solid #9e6a03; }
+        .badge-down { background: #2d0000; color: #f85149; border: 1px solid #da3633; }
+        .badge-deploying { background: #0c2d6b; color: #58a6ff; border: 1px solid #1f6feb; }
+        .badge-deployed { background: #0d1f0d; color: #3fb950; border: 1px solid #238636; }
+        .badge-pending { background: #1c1c00; color: #d29922; border: 1px solid #9e6a03; }
+        .badge-in_progress { background: #0c2d6b; color: #58a6ff; border: 1px solid #1f6feb; }
+        .badge-rolled_back { background: #2d0000; color: #f85149; border: 1px solid #da3633; }
+        .badge-failed { background: #2d0000; color: #f85149; border: 1px solid #da3633; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+        .service-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; padding: 1rem; }
+        .service-card { background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 1rem; }
+        .service-card h3 { color: #58a6ff; font-size: 0.95rem; margin-bottom: 0.5rem; }
+        .service-card .meta { font-size: 0.8rem; color: #8b949e; }
+        .service-card .version { font-family: monospace; color: #f0f6fc; font-size: 0.85rem; }
+        @media (max-width: 768px) { .grid-2 { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Microservices Release Tracker</h1>
+        <span style="color: #8b949e; font-size: 0.85rem;" id="timestamp"></span>
+    </div>
+    <div class="container">
+        <div class="kpi-grid" id="kpis"></div>
+
+        <div class="grid-2">
+            <div class="section">
+                <div class="section-header">Recent Releases</div>
+                <table>
+                    <thead><tr><th>Service</th><th>Version</th><th>Env</th><th>Status</th><th>Date</th></tr></thead>
+                    <tbody id="recent-releases"></tbody>
+                </table>
+            </div>
+            <div class="section">
+                <div class="section-header">All Releases</div>
+                <table>
+                    <thead><tr><th>Service</th><th>Version</th><th>Team</th><th>Status</th><th>Deployed By</th></tr></thead>
+                    <tbody id="all-releases"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="section" style="margin-top: 1.5rem;">
+            <div class="section-header">Service Health</div>
+            <div class="service-grid" id="services"></div>
+        </div>
+    </div>
+
+    <script>
+        const API = '';
+        document.getElementById('timestamp').textContent = new Date().toLocaleString();
+
+        async function loadDashboard() {
+            const [stats, releases, services] = await Promise.all([
+                fetch(API + '/api/stats').then(r => r.json()),
+                fetch(API + '/api/releases').then(r => r.json()),
+                fetch(API + '/api/services').then(r => r.json()),
+            ]);
+
+            // KPIs
+            document.getElementById('kpis').innerHTML = [
+                { value: stats.total_services, label: 'Total Services' },
+                { value: stats.healthy_services, label: 'Healthy' },
+                { value: stats.total_releases, label: 'Total Releases' },
+                { value: stats.deployed_releases, label: 'Deployed' },
+                { value: stats.pending_releases, label: 'Pending' },
+                { value: stats.rollback_count, label: 'Rollbacks' },
+            ].map(k => `<div class="kpi"><div class="kpi-value">${k.value}</div><div class="kpi-label">${k.label}</div></div>`).join('');
+
+            // Recent releases
+            document.getElementById('recent-releases').innerHTML = stats.recent_releases.map(r =>
+                `<tr><td>${r.service_name}</td><td><code>${r.version}</code></td><td>${r.environment}</td>
+                 <td><span class="badge badge-${r.status}">${r.status}</span></td>
+                 <td>${(r.deployed_at || r.created_at).slice(0, 16)}</td></tr>`
+            ).join('');
+
+            // All releases
+            document.getElementById('all-releases').innerHTML = releases.map(r =>
+                `<tr><td>${r.service_name}</td><td><code>${r.version}</code></td><td>${r.team}</td>
+                 <td><span class="badge badge-${r.status}">${r.status}</span></td>
+                 <td>${r.deployed_by}</td></tr>`
+            ).join('');
+
+            // Services
+            document.getElementById('services').innerHTML = services.map(s =>
+                `<div class="service-card">
+                    <h3>${s.name}</h3>
+                    <div class="meta">${s.team} &middot; ${s.language}</div>
+                    <div style="margin-top:0.5rem">
+                        <span class="version">v${s.current_version}</span>
+                        <span class="badge badge-${s.status}" style="margin-left:0.5rem">${s.status}</span>
+                    </div>
+                </div>`
+            ).join('');
+        }
+
+        loadDashboard();
+    </script>
+</body>
+</html>
